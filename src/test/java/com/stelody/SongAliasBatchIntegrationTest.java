@@ -42,7 +42,7 @@ class SongAliasBatchIntegrationTest {
     fixture =
         mapper.readTree(
             Files.readString(Path.of("src/test/resources/db/song-search-aliases-20261016.json")));
-    sql = Files.readString(Path.of("../infra/catalog/song-search-aliases-20261016.sql"));
+    sql = Files.readString(Path.of("infra/catalog/song-search-aliases-20261016.sql"));
   }
 
   @BeforeEach

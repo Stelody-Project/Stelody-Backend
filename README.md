@@ -9,7 +9,7 @@
 
 ## 로컬 실행
 
-운영과 분리된 로컬 프론트·개발 DB 구성은 [개발 환경 안내](../infra/development/README.md)를 따릅니다. `sh backend/tools/run-development.sh`로 전용 PostgreSQL(15432)과 백엔드(8080)를 실행할 수 있습니다.
+운영과 분리된 로컬 프론트·개발 DB 구성은 [개발 환경 안내](infra/development/README.md)를 따릅니다. `sh tools/run-development.sh`로 전용 PostgreSQL(15432)과 백엔드(8080)를 실행할 수 있습니다.
 
 Java 21과 실행 중인 Docker가 필요합니다. 저장소 루트에서 실행합니다.
 
@@ -26,7 +26,7 @@ cd backend
 
 ## 검증
 
-`backend/`에서 실행합니다.
+저장소 루트에서 실행합니다.
 
 ```sh
 ./gradlew test                 # 단위 테스트
@@ -160,13 +160,13 @@ Sentry는 Render의 서버 중단·헬스체크와 GitHub Actions 백업 실패 
 
 Swagger GET 조회는 `local`·`prod`에서 활성화됩니다. `SPRINGDOC_API_DOCS_ENABLED=false`로 명세·UI를 모두 닫거나 `SPRINGDOC_SWAGGER_UI_ENABLED=false`로 UI만 닫습니다. Swagger 변경 요청도 실제 데이터를 변경합니다.
 
-OpenAPI 파일은 Docker 실행 상태에서 `backend/`의 아래 명령으로 생성합니다.
+OpenAPI 파일은 Docker 실행 상태에서 저장소 루트의 아래 명령으로 생성합니다.
 
 ```sh
 ./gradlew integrationTest --tests com.stelody.OpenApiIntegrationTest --no-daemon
 ```
 
-성공 시 `backend/build/openapi/stelody-openapi.json`이 생성됩니다. 전체 check에도 포함되며 CI의 `backend-openapi-<커밋 SHA>` 아티팩트와 해당 커밋을 기준으로 연동합니다.
+성공 시 `build/openapi/stelody-openapi.json`이 생성됩니다. 전체 check에도 포함되며 CI의 `backend-openapi-<커밋 SHA>` 아티팩트와 해당 커밋을 기준으로 연동합니다.
 
 </details>
 
@@ -234,7 +234,7 @@ HTTP 오류는 `ApiProblem.code`로 구분합니다. `fieldErrors[].code`는 입
 
 PostgreSQL 17을 사용합니다. Supabase는 프로젝트 Connect 화면의 **Session pooler 전체 호스트·5432**와 `sslmode=verify-full`을 사용합니다. 세션 잠금이 필요한 수집·내보내기·마이그레이션에는 Transaction pooler를 사용하지 않습니다.
 
-신규 빈 DB는 [Supabase 역할 SQL](../infra/deploy/prepare-supabase-roles.sql), 직접 운영하는 DB는 [일반 역할 SQL](../infra/deploy/prepare-roles.sql)로 준비합니다. 기존 역할·스키마를 덮어쓰지 않습니다. 비밀번호는 대화형 psql의 `\password`로 따로 설정합니다.
+신규 빈 DB는 [Supabase 역할 SQL](infra/deploy/prepare-supabase-roles.sql), 직접 운영하는 DB는 [일반 역할 SQL](infra/deploy/prepare-roles.sql)로 준비합니다. 기존 역할·스키마를 덮어쓰지 않습니다. 비밀번호는 대화형 psql의 `\password`로 따로 설정합니다.
 
 | 역할 | 용도 |
 | --- | --- |
@@ -245,31 +245,31 @@ PostgreSQL 17을 사용합니다. Supabase는 프로젝트 Connect 화면의 **S
 
 Supabase 접속 이름에는 프로젝트 접미사가 붙지만 `DB_RUNTIME_ROLE`은 실제 역할명입니다. 웹 `DB_URL/USERNAME/PASSWORD`와 `DB_MIGRATION_USERNAME/PASSWORD`를 분리합니다. 마이그레이션 후 웹에서 해당 비밀번호를 제거하면 `SPRING_FLYWAY_ENABLED=false`를 적용하고 다음 스키마 변경 전에 다시 마이그레이션합니다.
 
-수집·운영 기능 사용 전 스키마 소유자로 [infra/sql](../infra/sql/)의 collector·discovery·statistics-collector·collection-operations·collection-rule·cover-publication·admin-operator 권한 SQL을 적용합니다. 실제 역할명을 확인하고 `official-channels.sql`의 채널·멤버 관계도 검토합니다. 신규 DB의 카탈로그는 별도로 등록하며 로컬 후보 ID·회원·세션을 운영에 그대로 복사하지 않습니다.
+수집·운영 기능 사용 전 스키마 소유자로 [infra/sql](infra/sql/)의 collector·discovery·statistics-collector·collection-operations·collection-rule·cover-publication·admin-operator 권한 SQL을 적용합니다. 실제 역할명을 확인하고 `official-channels.sql`의 채널·멤버 관계도 검토합니다. 신규 DB의 카탈로그는 별도로 등록하며 로컬 후보 ID·회원·세션을 운영에 그대로 복사하지 않습니다.
 
 | Render 항목 | 값 |
 | --- | --- |
 | Source / Branch / Language | Stelody GitHub / `main` / Docker |
 | Region / 프로필 / 포트 | Singapore / `prod,google,render` / `10000` |
 | Root Directory / Build Context | 빈칸 / 저장소 루트 `.` |
-| Dockerfile / Health Check | `backend/Dockerfile.render` / `/actuator/health` |
+| Dockerfile / Health Check | `Dockerfile.render` / `/actuator/health` |
 
 [Backend CI](../.github/workflows/backend-ci.yml)가 테스트를 통과한 같은 실행의 JAR로 `linux/amd64` 운영 이미지를 만들고 `ghcr.io/stelody-project/stelody-backend:<전체 커밋 SHA>`에 게시합니다. Render는 `RENDER_GIT_COMMIT`에 해당하는 이미지를 가져와 실행하므로 Gradle·Maven 다운로드와 소스 빌드를 수행하지 않습니다. PR에서는 이미지 생성·가져오기·실행 구성을 검증하며 게시하지 않습니다.
 
 Render Auto-Deploy는 **After CI Checks Pass**로 설정합니다. main의 이미지 게시까지 성공해야 CI가 통과합니다. GHCR 패키지는 첫 게시 시 비공개이므로 최초 1회 실행 이미지의 공개 설정을 확인한 뒤 배포합니다. 이미지는 검증된 JAR·시작 스크립트만 포함하고 실제 운영 설정은 Render Environment에서 주입합니다. `latest` 대신 커밋 태그를 사용하고, 롤백에 필요한 이전 이미지도 보관합니다. CI의 Maven 다운로드나 GHCR 게시·가져오기 실패는 여전히 CI 또는 배포 실패로 표시됩니다.
 
-로컬에서는 `./backend/gradlew -p backend bootJar` 후 아래 명령으로 운영 이미지를 검증할 수 있습니다. Render용 Dockerfile을 직접 빌드할 때는 `RENDER_GIT_COMMIT`이 필요합니다.
+로컬에서는 `./gradlew bootJar` 후 아래 명령으로 운영 이미지를 검증할 수 있습니다. Render용 Dockerfile을 직접 빌드할 때는 `RENDER_GIT_COMMIT`이 필요합니다.
 
 ```sh
-docker build --platform linux/amd64 -f backend/Dockerfile.release -t stelody-render:local .
-docker build --platform linux/amd64 -f backend/Dockerfile.render \
+docker build --platform linux/amd64 -f Dockerfile.release -t stelody-render:local .
+docker build --platform linux/amd64 -f Dockerfile.render \
   --build-arg STELODY_IMAGE_REPOSITORY=stelody-render \
   --build-arg RENDER_GIT_COMMIT=local -t stelody-render-pull:local .
 ```
 
 런타임 이미지는 Ubuntu 패키지 저장소 대신 공식 `age` v1.2.1 정적 배포본을 사용합니다. amd64·arm64별 SHA-256을 Dockerfile에 고정해 검증하고 `/usr/bin/age`와 `/usr/bin/age-keygen`에 설치합니다. 다운로드 또는 무결성 검사 실패 시 빌드를 중단합니다.
 
-[render.env.example](../infra/deploy/render.env.example)을 참고해 실제 값을 Render Environment에 넣습니다. `DB_CA_CERTIFICATE_BASE64`는 공개 CA이며 시작 스크립트가 `/tmp/stelody-db-ca.crt`로 준비합니다. 웹·수집 JDBC URL의 `sslrootcert`도 같은 경로여야 합니다. 예시로 기존 운영 설정을 통째로 덮어쓰지 않습니다.
+[render.env.example](infra/deploy/render.env.example)을 참고해 실제 값을 Render Environment에 넣습니다. `DB_CA_CERTIFICATE_BASE64`는 공개 CA이며 시작 스크립트가 `/tmp/stelody-db-ca.crt`로 준비합니다. 웹·수집 JDBC URL의 `sslrootcert`도 같은 경로여야 합니다. 예시로 기존 운영 설정을 통째로 덮어쓰지 않습니다.
 
 Google에는 실제 HTTPS 주소의 `/api/v1/auth/callback/google`, `/api/v1/me/youtube/callback`을 등록합니다. 명시한 `GOOGLE_REDIRECT_URI`, `YOUTUBE_EXPORT_REDIRECT_URI`와 일치해야 합니다. render 기본값은 `RENDER_EXTERNAL_URL`을 사용합니다.
 
@@ -278,11 +278,11 @@ CI 성공 후 main을 배포하도록 Auto-Deploy를 설정하고 **Live 상태�
 관리자 지정은 별도 `ADMIN_DB_URL/USERNAME/PASSWORD`와 기존 ACTIVE 회원 UUID를 사용합니다. 저장소 루트에서:
 
 ```sh
-java -jar backend/build/libs/stelody-0.0.1-SNAPSHOT.jar --admin-account \
+java -jar build/libs/stelody-0.0.1-SNAPSHOT.jar --admin-account \
   --user-id=<회원 UUID> --role=ADMIN --reason='운영 담당자 확인'
 ```
 
-`--role=USER`로 철회합니다. 웹·수집 자격 증명을 대신 쓰지 않습니다. Linux 직접 배포 설정은 [infra/deploy](../infra/deploy/)에 있으며 비공개 설정 파일을 컨테이너 UID 10001이 읽도록 준비하고 웹 포트를 HTTPS 프록시에 연결합니다.
+`--role=USER`로 철회합니다. 웹·수집 자격 증명을 대신 쓰지 않습니다. Linux 직접 배포 설정은 [infra/deploy](infra/deploy/)에 있으며 비공개 설정 파일을 컨테이너 UID 10001이 읽도록 준비하고 웹 포트를 HTTPS 프록시에 연결합니다.
 
 </details>
 
@@ -321,7 +321,7 @@ java -jar backend/build/libs/stelody-0.0.1-SNAPSHOT.jar --admin-account \
 자체 요청은 실행 중인 서버에서만 동작하며 절전 방지를 보장하지 않습니다. 실제 수집은 로그와 `/api/v1/admin/collection-status`에서 확인합니다. 수집 환경변수와 jar를 준비한 뒤 수동으로 실행할 수 있습니다.
 
 ```sh
-java -jar backend/build/libs/stelody-0.0.1-SNAPSHOT.jar --collector --discover
+java -jar build/libs/stelody-0.0.1-SNAPSHOT.jar --collector --discover
 ```
 
 조회수만 갱신하면 `--discover`를 생략합니다. 과거 탐색은 `--collector --discover --backfill --channel=<채널 UUID> --max-pages=1`을 사용합니다.
@@ -364,7 +364,7 @@ python3 infra/backup/withdrawals.py initialize \
 
 시험 계정 탈퇴를 검증하고 시작 기준 **이후** 새 백업을 만듭니다. 암호화 기록의 저장·다시 읽기에 실패하면 DB 삭제를 취소합니다. 기록 후 DB 확정이 실패해도 기록은 보존하며 복구 삭제 대상에 포함합니다. 기록을 끄거나 직접 삭제해 누락 가능성이 생기면 연속 기록을 확인했다고 선언하지 않습니다.
 
-**복구:** PostgreSQL 17 클라이언트·Python 3.11+·age와 [Python 의존성](../infra/backup/requirements.txt)이 필요합니다. DB 접속은 TLS를 검증하고 비공개 환경·600 권한의 PGPASSFILE로 제공합니다. B2 읽기 키와 `BACKUP_AGE_IDENTITY_FILE`은 복구 환경에만 준비합니다.
+**복구:** PostgreSQL 17 클라이언트·Python 3.11+·age와 [Python 의존성](infra/backup/requirements.txt)이 필요합니다. DB 접속은 TLS를 검증하고 비공개 환경·600 권한의 PGPASSFILE로 제공합니다. B2 읽기 키와 `BACKUP_AGE_IDENTITY_FILE`은 복구 환경에만 준비합니다.
 
 1. 웹·수집·내보내기·직접 DB 변경을 모두 멈추고 유효한 백업을 다운로드·복호화합니다.
 
@@ -409,7 +409,7 @@ PREMIERE_AUTO_PUBLICATION_ENABLED=true·DISCOVERY_CLASSIFICATION_ALLOWED=true �
 
 일반 업로드·최초공개 종료 커버는 제목에서 등록된 멤버 이름·별칭을 찾아 같은 멤버의 한글·영문 병기를 한 명으로 묶고, 확인된 여러 멤버도 모두 참여자로 등록해 자동 공개합니다. 크레딧의 괄호·이름 반복·Cover 앞뒤 위치는 참여자 판정 조건이 아닙니다. 서로 다른 멤버가 공유하는 별칭이나 미등록 외부 크레딧은 검토에 남깁니다. 참여자 순서는 기존 멤버 ID 조회 순으로 고정하며 채널 소유자만으로 참여자를 추가하지 않습니다. MEMBER 채널이면 소유자가 확인된 참여자 목록에 있어야 합니다. 등록·참여자 연결·등록 이력·원곡 보완 예약은 한 트랜잭션이며 멤버 버전·후보 상태·공개 중지·중복 영상을 재검사합니다. 일반 업로드의 기존 길이·공개/방송 상태 기준과 최초공개 종료 확인은 유지합니다.
 
-정식 공개 전 초기 스키마 V1에 다인 커버 등록 함수를 통합하며 별도 V2 마이그레이션은 추가하지 않습니다. 새 DB는 V1 한 번으로 생성합니다. 기존 V1 DB에는 초기 SQL을 재실행하지 않고 `backend/tools/refresh_initial_schema.py`로 새 함수·권한만 추가합니다. 알려진 이전/현재 V1 체크섬 또는 검증된 V1 baseline만 허용하며, SQL 이력의 체크섬은 함수 추가와 같은 트랜잭션으로 현재 V1에 맞춥니다. 기존 데이터·테이블·시퀀스·version·멤버 초기값을 덮어쓰지 않습니다. 서비스 중지·검증한 DB 백업·이력 별도 보관이 선행돼야 하며 앱 기동에서 자동 처리하지 않습니다. 구 V1 백업도 원본 이력으로 복원한 뒤 공개 전 이 절차를 수행합니다. 기존 자동 등록 이력의 member_id는 첫 확인 멤버를 유지하고 전체 참여자는 song_member에 저장합니다. 신규 등록 규칙 이름 member-names-v2는 분류 규칙 식별자이며 DB 마이그레이션 버전이 아닙니다.
+정식 공개 전 초기 스키마 V1에 다인 커버 등록 함수를 통합하며 별도 V2 마이그레이션은 추가하지 않습니다. 새 DB는 V1 한 번으로 생성합니다. 기존 V1 DB에는 초기 SQL을 재실행하지 않고 `tools/refresh_initial_schema.py`로 새 함수·권한만 추가합니다. 알려진 이전/현재 V1 체크섬 또는 검증된 V1 baseline만 허용하며, SQL 이력의 체크섬은 함수 추가와 같은 트랜잭션으로 현재 V1에 맞춥니다. 기존 데이터·테이블·시퀀스·version·멤버 초기값을 덮어쓰지 않습니다. 서비스 중지·검증한 DB 백업·이력 별도 보관이 선행돼야 하며 앱 기동에서 자동 처리하지 않습니다. 구 V1 백업도 원본 이력으로 복원한 뒤 공개 전 이 절차를 수행합니다. 기존 자동 등록 이력의 member_id는 첫 확인 멤버를 유지하고 전체 참여자는 song_member에 저장합니다. 신규 등록 규칙 이름 member-names-v2는 분류 규칙 식별자이며 DB 마이그레이션 버전이 아닙니다.
 
 업로드 탐색에서 특정 채널이 API_HTTP_404·CHANNEL_UNAVAILABLE이면 그 채널 ID와 오류 코드를 기록하고 다른 채널을 계속 처리합니다. 실패가 하나라도 있으면 전체 실행 결과는 FAILED로 남기며 실패 채널의 탐색 완료 시각·커서는 성공으로 갱신하지 않습니다. 한도·시간 초과·저장소·잠금·응답 검증 오류는 기존처럼 전체 실행을 중단합니다. 채널을 자동 삭제·비활성화하거나 누락을 성공으로 숨기지 않습니다.
 
@@ -446,7 +446,7 @@ GET /api/v1/songs/groups/OTHERS/songs?groupBy=ORIGINAL_ARTIST&sort=OLDEST&size=2
 
 추가 조회에서는 직전 응답의 커서를 URL 인코딩해 그대로 전달합니다. 잘못된 분류·정렬·그룹 ID 형식·개수·커서 또는 다른 분류·정렬·그룹·페이지 종류의 커서는 400 INVALID_CATALOG_QUERY입니다. 조회수 인기순은 집계 교체 시 그룹·곡 커서 모두 409 VIEW_PUBLICATION_CHANGED이며 해당 분류를 첫 페이지부터 재조회합니다. 유효한 그룹 ID여도 공개 곡이 없거나 커버곡 2곡 미만인 개별 가수는 404 CATALOG_NOT_FOUND입니다. 그룹 목록 자체가 비면 200과 빈 items입니다. size는 커서 조회 사이에 변경할 수 있습니다.
 
-그룹 기준은 요청마다 현재 공개 카탈로그로 계산합니다. 곡 공개·연결·이름·멤버 표시 순서 변경이 요청 사이에 발생하면 그룹 구성·위치와 곡 수가 달라질 수 있으므로 분류를 다시 선택할 때는 커서를 버리고 새로 조회합니다. 같은 응답의 그룹·곡·totalCount·조회수 집계는 한 DB 스냅샷을 사용합니다. 익명 조회이며 공개 GET에 CSRF는 필요하지 않습니다. OpenAPI 검증 산출물은 backend/build/openapi/stelody-openapi.json입니다.
+그룹 기준은 요청마다 현재 공개 카탈로그로 계산합니다. 곡 공개·연결·이름·멤버 표시 순서 변경이 요청 사이에 발생하면 그룹 구성·위치와 곡 수가 달라질 수 있으므로 분류를 다시 선택할 때는 커서를 버리고 새로 조회합니다. 같은 응답의 그룹·곡·totalCount·조회수 집계는 한 DB 스냅샷을 사용합니다. 익명 조회이며 공개 GET에 CSRF는 필요하지 않습니다. OpenAPI 검증 산출물은 build/openapi/stelody-openapi.json입니다.
 
 원곡 가수별 분류의 ORIGINAL·가수별·OTHERS 그룹 모두 선택한 정렬과 독립 곡 커서를 사용합니다. ORIGINAL 그룹은 곡이 없으면 생략합니다. 해당 분류의 커서 형식은 v2이며 이전 v1 커서는 400 INVALID_CATALOG_QUERY로 거부하므로 처음부터 재조회합니다. TYPE·MEMBER 커서 형식은 v1입니다.
 

@@ -16,7 +16,7 @@ RUN set -eu; \
     install -m 0755 /tmp/age/age /tmp/age/age-keygen /usr/bin/; \
     rm -rf /tmp/age /tmp/age.tar.gz
 RUN groupadd --gid 10001 stelody && useradd --uid 10001 --gid stelody --no-create-home stelody
-COPY --chown=stelody:stelody backend/build/libs/stelody-0.0.1-SNAPSHOT.jar app.jar
+COPY --chown=stelody:stelody build/libs/stelody-0.0.1-SNAPSHOT.jar app.jar
 COPY --chmod=755 infra/deploy/render-start.sh /opt/stelody/render-start.sh
 USER 10001:10001
 EXPOSE 10000

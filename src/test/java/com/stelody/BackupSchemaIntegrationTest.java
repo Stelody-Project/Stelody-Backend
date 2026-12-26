@@ -25,7 +25,7 @@ class BackupSchemaIntegrationTest {
       new PostgreSQLContainer("postgres:17.6-alpine")
           .withInitScript("db/create-test-roles.sql")
           .withCopyFileToContainer(
-              MountableFile.forHostPath(Path.of("../infra/backup").toAbsolutePath().normalize()),
+              MountableFile.forHostPath(Path.of("infra/backup").toAbsolutePath().normalize()),
               "/opt/stelody-backup")
           .withCopyFileToContainer(
               MountableFile.forHostPath(Path.of("tools").toAbsolutePath()), "/opt/rebaseline")
