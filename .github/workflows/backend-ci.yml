@@ -12,9 +12,6 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -36,9 +33,9 @@ jobs:
         if: github.event_name == 'pull_request'
         working-directory: .
         run: |
-          docker build --platform linux/amd64 --file backend/Dockerfile.release \
+          docker build --platform linux/amd64 --file Dockerfile.release \
             --tag "stelody-render-ci:${GITHUB_SHA}" .
-          docker build --platform linux/amd64 --file backend/Dockerfile.render \
+          docker build --platform linux/amd64 --file Dockerfile.render \
             --build-arg STELODY_IMAGE_REPOSITORY=stelody-render-ci \
             --build-arg "RENDER_GIT_COMMIT=${GITHUB_SHA}" \
             --tag "stelody-render-pull-ci:${GITHUB_SHA}" .
@@ -54,7 +51,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-openapi-${{ github.sha }}
-          path: backend/build/openapi/stelody-openapi.json
+          path: build/openapi/stelody-openapi.json
           if-no-files-found: error
           retention-days: 7
       - name: Store verified collector executable
@@ -62,7 +59,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: backend-collector-${{ github.sha }}
-          path: backend/build/libs/*-SNAPSHOT.jar
+          path: build/libs/*-SNAPSHOT.jar
           if-no-files-found: error
           retention-days: 7
 
@@ -83,7 +80,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: backend-collector-${{ github.sha }}
-          path: backend/build/libs
+          path: build/libs
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
@@ -94,7 +91,7 @@ jobs:
         env:
           IMAGE_REPOSITORY: ghcr.io/stelody-project/stelody-backend
         run: |
-          docker build --platform linux/amd64 --file backend/Dockerfile.release \
+          docker build --platform linux/amd64 --file Dockerfile.release \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             --tag "${IMAGE_REPOSITORY}:${GITHUB_SHA}" .

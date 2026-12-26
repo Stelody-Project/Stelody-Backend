@@ -19,7 +19,7 @@ API·실제 운영 데이터·공개 주소·사용자별 version 값은 변경�
 - 아래 명령은 읽기 전용이며 이력·카탈로그·세션을 바꾸지 않습니다.
 
 ```sh
-python3 backend/tools/rebaseline.py \
+python3 tools/rebaseline.py \
   --database=<대상_DB명> --runtime-role=stelody_app
 ```
 
@@ -39,7 +39,7 @@ python3 backend/tools/rebaseline.py \
    런타임/수집 연결을 거절하며, app/session 테이블 쓰기를 잠근 한 트랜잭션으로 처리합니다.
 
 ```sh
-python3 backend/tools/rebaseline.py \
+python3 tools/rebaseline.py \
   --database=<대상_DB명> --runtime-role=stelody_app \
   --apply --services-stopped \
   --backup-reference=<검증한_암호화_DB_백업_식별자> \
@@ -63,9 +63,9 @@ TLS 검증 설정으로 비공개 환경에 주입하고 다음과 같이 검사
 Flyway에 자동 적용되는 것은 아닙니다. 비밀번호를 명령 인자나 저장소에 넣지 않습니다.
 
 ```sh
-flyway -locations=filesystem:backend/src/main/resources/db/migration \
+flyway -locations=filesystem:src/main/resources/db/migration \
   -defaultSchema=app -schemas=app,session -placeholders.runtimeRole=stelody_app validate
-flyway -locations=filesystem:backend/src/main/resources/db/migration \
+flyway -locations=filesystem:src/main/resources/db/migration \
   -defaultSchema=app -schemas=app,session -placeholders.runtimeRole=stelody_app migrate
 ```
 
@@ -78,11 +78,11 @@ flyway -locations=filesystem:backend/src/main/resources/db/migration \
 모든 작업을 다시 중지한 뒤 먼저 `--apply` 없이 검사합니다.
 
 ```sh
-python3 backend/tools/rebaseline.py \
+python3 tools/rebaseline.py \
   --database=<대상_DB명> --runtime-role=stelody_app \
   --restore-history=/비공개경로/legacy-v35-history.json
 
-python3 backend/tools/rebaseline.py \
+python3 tools/rebaseline.py \
   --database=<대상_DB명> --runtime-role=stelody_app \
   --restore-history=/비공개경로/legacy-v35-history.json \
   --apply --services-stopped --backup-reference=<검증한_DB_백업_식별자>
@@ -113,7 +113,7 @@ python3 backend/tools/rebaseline.py \
 충돌 검사가 실패하면 기존 데이터를 덮어쓰지 말고 원인을 먼저 확인합니다.
 
 ```sh
-python3 -m zipfile -e backend/src/test/resources/db/legacy-v35.zip /비공개경로/legacy-v35-sql
+python3 -m zipfile -e src/test/resources/db/legacy-v35.zip /비공개경로/legacy-v35-sql
 flyway -locations=filesystem:/비공개경로/legacy-v35-sql \
   -defaultSchema=app -schemas=app,session -placeholders.runtimeRole=stelody_app -target=35 migrate
 ```
@@ -129,10 +129,10 @@ V2 파일 없이 현재 V1에 다인 커버 함수를 포함합니다. 기존 V1
 
 ```sh
 # 읽기 전용: 알려진 V1 이력·체크섬·스키마 소유자·기존 함수 검증
-python3 backend/tools/refresh_initial_schema.py --database=<대상_DB명> --runtime-role=stelody_app
+python3 tools/refresh_initial_schema.py --database=<대상_DB명> --runtime-role=stelody_app
 
 # 서비스/수집/마이그레이터 중지, 새 암호화 백업·복원 검증, 운영 변경 승인 후에만 적용
-python3 backend/tools/refresh_initial_schema.py --database=<대상_DB명> --runtime-role=stelody_app \
+python3 tools/refresh_initial_schema.py --database=<대상_DB명> --runtime-role=stelody_app \
   --apply --services-stopped --backup-reference=<검증한_DB_백업_식별자> \
   --history-backup=/비공개경로/initial-v1-history.json
 ```

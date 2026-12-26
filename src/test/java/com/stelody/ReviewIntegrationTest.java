@@ -946,7 +946,7 @@ class ReviewIntegrationTest {
             "source_duration_seconds")) expected.put(field, null);
     expected.put("version", ((Number) expected.get("version")).longValue() + 1);
     String sql =
-        java.nio.file.Files.readString(java.nio.file.Path.of("../infra/backup/prepare-backup.sql"));
+        java.nio.file.Files.readString(java.nio.file.Path.of("infra/backup/prepare-backup.sql"));
     assertThat(writer.queryForObject(sql, Integer.class)).isEqualTo(1);
     assertThat(writer.queryForObject(sql, Integer.class)).isZero();
     assertThat(writer.queryForMap("SELECT * FROM app.review_item WHERE id=?", REVIEW))

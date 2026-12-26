@@ -2,7 +2,7 @@
 set -eu
 
 backend_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-repo_dir=$(dirname -- "$backend_dir")
+repo_dir=$backend_dir
 
 # Load only the explicitly separate development file, never a production env file.
 if [ -f "$backend_dir/.env.development.local" ]; then

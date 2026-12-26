@@ -84,7 +84,7 @@ class BackupGuardsTest(unittest.TestCase):
             dump.assert_not_called()
 
     def test_latest_repository_migration_requires_backup_validation(self):
-        migrations = Path(__file__).resolve().parents[2] / 'backend/src/main/resources/db/migration'
+        migrations = Path(__file__).resolve().parents[2] / 'src/main/resources/db/migration'
         latest = max(int(path.name.split('__')[0][1:]) for path in migrations.glob('V*__*.sql'))
         self.assertEqual(latest, backup.SQUASHED_SCHEMA_VERSION,
                          'Validate squashed-generation backup/restore before accepting a later migration')
