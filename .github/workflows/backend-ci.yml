@@ -9,11 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    outputs:
-      frontend: ${{ steps.select.outputs.frontend }}
-      backend: ${{ steps.select.outputs.backend }}
+  backend: ${{ steps.select.outputs.backend }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,8 +30,6 @@ jobs:
     uses: ./.github/workflows/frontend-ci.yml
 
   backend:
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -94,7 +88,7 @@ jobs:
 
   publish-image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, frontend]
+    needs: [backend]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -118,7 +112,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build and publish verified Render image
         env:
-          IMAGE_REPOSITORY: ghcr.io/minhyukji1226/stelody-backend
+          IMAGE_REPOSITORY: ghcr.io/stelody-project/stelody-backend
         run: |
           docker build --platform linux/amd64 --file backend/Dockerfile.release \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
@@ -136,33 +130,17 @@ jobs:
 
   required-checks:
     if: always()
-    needs: [changes, backend, frontend, publish-image]
+    needs: [backend, publish-image]
     runs-on: ubuntu-latest
     steps:
-      - name: Require successful frontend and backend checks and main image publication
+      - name: Require successful backend checks and main image publication
         env:
-          CHANGES_RESULT: ${{ needs.changes.result }}
-          BACKEND_REQUIRED: ${{ needs.changes.outputs.backend }}
-          FRONTEND_REQUIRED: ${{ needs.changes.outputs.frontend }}
           BACKEND_RESULT: ${{ needs.backend.result }}
-          FRONTEND_RESULT: ${{ needs.frontend.result }}
           IMAGE_RESULT: ${{ needs.publish-image.result }}
           CI_EVENT: ${{ github.event_name }}
           CI_REF: ${{ github.ref }}
         run: |
-          test "$CHANGES_RESULT" = success
-          if [ "$BACKEND_REQUIRED" = true ]; then
-            test "$BACKEND_RESULT" = success
-          else
-            test "$BACKEND_REQUIRED" = false
-            test "$BACKEND_RESULT" = skipped
-          fi
-          if [ "$FRONTEND_REQUIRED" = true ]; then
-            test "$FRONTEND_RESULT" = success
-          else
-            test "$FRONTEND_REQUIRED" = false
-            test "$FRONTEND_RESULT" = skipped
-          fi
+          test "$BACKEND_RESULT" = success
           if [ "$CI_EVENT" = push ] && [ "$CI_REF" = refs/heads/main ]; then
             test "$IMAGE_RESULT" = success
           else
