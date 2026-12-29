@@ -22,7 +22,8 @@ public class SongCursor {
       int rank,
       Long views,
       Instant publishedAt,
-      UUID id) {}
+      UUID id,
+      String youtubeId) {}
 
   private final ObjectMapper mapper;
 
@@ -39,6 +40,9 @@ public class SongCursor {
           || !hash(query).equals(result.queryHash())
           || !query.sort().equals(result.sort())
           || result.id() == null
+          || (query.videoVersion() == null && result.youtubeId() != null)
+          || (query.videoVersion() != null
+              && (result.youtubeId() == null || !result.youtubeId().matches("[A-Za-z0-9_-]{11}")))
           || result.publishedAt() == null
           || result.rank() < 1
           || result.rank() > 3
@@ -56,12 +60,31 @@ public class SongCursor {
 
   public String encode(
       SongQuery query, UUID publication, int rank, Long views, Instant publishedAt, UUID id) {
+    return encode(query, publication, rank, views, publishedAt, id, null);
+  }
+
+  public String encode(
+      SongQuery query,
+      UUID publication,
+      int rank,
+      Long views,
+      Instant publishedAt,
+      UUID id,
+      String youtubeId) {
     return Base64.getUrlEncoder()
         .withoutPadding()
         .encodeToString(
             mapper.writeValueAsBytes(
                 new Position(
-                    1, hash(query), query.sort(), publication, rank, views, publishedAt, id)));
+                    1,
+                    hash(query),
+                    query.sort(),
+                    publication,
+                    rank,
+                    views,
+                    publishedAt,
+                    id,
+                    youtubeId)));
   }
 
   private String hash(SongQuery query) {
@@ -79,7 +102,10 @@ public class SongCursor {
                 query.startDate(),
                 query.endDate(),
                 query.participation().equals("SOLO") ? "SOLO" : null,
-                query.threeD()));
+                query.threeD(),
+                query.videoVersion(),
+                query.originalArtistQuery(),
+                query.originalArtistId()));
     try {
       return HexFormat.of()
           .formatHex(
@@ -110,5 +136,14 @@ public class SongCursor {
           String participation,
       @com.fasterxml.jackson.annotation.JsonInclude(
               com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-          Boolean threeD) {}
+          Boolean threeD,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String videoVersion,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String originalArtistQuery,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          UUID originalArtistId) {}
 }

@@ -529,6 +529,8 @@ public class ApiDocumentationConfiguration {
           "VIEWS 정렬의 커서가 이전 조회수 집계를 가리킵니다. 커서를 버리고 첫 페이지부터 다시 조회합니다.",
           "VIEW_PUBLICATION_CHANGED");
     }
+    if (path.equals("/api/v1/songs/original-artists"))
+      errorCodes(operation, "400", "검색어는 최대 200자입니다.", "INVALID_CATALOG_QUERY");
     if (path.equals("/api/v1/songs/groups/{groupId}/songs"))
       errorCodes(operation, "404", "공개 곡이 없는 그룹이거나 2곡 미만인 개별 원곡 가수 그룹입니다.", "CATALOG_NOT_FOUND");
     if (path.startsWith("/api/v1/me/favorites")) {
@@ -885,14 +887,14 @@ public class ApiDocumentationConfiguration {
         schema.setMinimum(BigDecimal.valueOf(1900));
         schema.setMaximum(BigDecimal.valueOf(2100));
         parameter.setDescription(
-            "대표 영상 공개일의 Asia/Seoul 기준 연도입니다. 전체 연도 선택지는 GET /api/v1/songs/years에서 조회합니다.");
+            "반환 영상 공개일의 Asia/Seoul 기준 연도입니다. 기본은 대표 영상입니다. 전체 연도 선택지는 GET /api/v1/songs/years에서 조회합니다.");
       }
       case "startDate", "endDate" -> {
         if (path.equals("/api/v1/songs")) {
           schema.setFormat("date");
           schema.setPattern("^[0-9]{4}-[0-9]{2}-[0-9]{2}$");
           parameter.setDescription(
-              "YYYY-MM-DD. 대표 영상 publishedAt의 Asia/Seoul 날짜 기준, 1900-01-01~2100-12-31. 시작일은 한국 시간 00:00 이상, 종료일은 다음날 00:00 미만으로 양 끝 날짜를 포함합니다. 한쪽만 지정할 수 있습니다. 둘 다 생략하면 기간 제한이 없습니다. year와 함께 지정하면 400 INVALID_CATALOG_QUERY입니다. 기간을 변경하면 이전 커서는 사용할 수 없습니다.");
+              "YYYY-MM-DD. 반환 영상 publishedAt의 Asia/Seoul 날짜 기준, 1900-01-01~2100-12-31. 시작일은 한국 시간 00:00 이상, 종료일은 다음날 00:00 미만으로 양 끝 날짜를 포함합니다. 한쪽만 지정할 수 있습니다. 둘 다 생략하면 기간 제한이 없습니다. year와 함께 지정하면 400 INVALID_CATALOG_QUERY입니다. 기간을 변경하면 이전 커서는 사용할 수 없습니다.");
         }
       }
       case "q" -> {
@@ -910,7 +912,7 @@ public class ApiDocumentationConfiguration {
                 ? List.of("LATEST", "OLDEST", "VIEWS")
                 : List.of("LATEST", "OLDEST", "RELEVANCE", "VIEWS"));
         parameter.setDescription(
-            "LATEST는 대표 영상 공개일·곡 ID 내림차순, OLDEST는 공개일·곡 ID 오름차순, VIEWS는 조회수 내림차순(NULL은 마지막)·공개일·곡 ID 내림차순입니다. 기존 곡 검색은 생략 시 검색어가 있으면 RELEVANCE, 없으면 LATEST이고 분류 API는 항상 LATEST가 기본입니다.");
+            "LATEST는 반환 영상 공개일·곡 ID 내림차순, OLDEST는 공개일·곡 ID 오름차순, VIEWS는 조회수 내림차순(NULL은 마지막)·공개일·곡 ID 내림차순입니다. 기존 곡 검색은 생략 시 검색어가 있으면 RELEVANCE, 없으면 LATEST이고 분류 API는 항상 LATEST가 기본입니다. 공개 곡 목록에 videoVersion을 지정하면 영상별 공개일·조회수를 적용하며 같은 곡에서 동률이면 YouTube ID를 같은 방향으로 비교합니다.");
       }
       case "mode" -> {
         schema.setEnum(List.of("BROWSE", "SEARCH"));

@@ -73,6 +73,22 @@ class OpenApiIntegrationTest {
   }
 
   @Test
+  void documentsCatalogVideoAndOriginalArtistFilters() throws Exception {
+    var parameters = contract().at("/paths/~1api~1v1~1songs/get/parameters");
+    assertThat(parameters.toString()).contains("originalArtistQuery", "originalArtistId", "별칭");
+    assertThat(contract().at("/paths/~1api~1v1~1songs~1original-artists/get/parameters").toString())
+        .contains("q");
+    for (var parameter : parameters) {
+      if (parameter.path("name").asText().equals("videoVersion")) {
+        assertThat(parameter.path("schema").path("enum").toString())
+            .isEqualTo("[\"ALL\",\"STANDARD\",\"3D\"]");
+        return;
+      }
+    }
+    throw new AssertionError("Missing videoVersion parameter");
+  }
+
+  @Test
   void connectedVideoContractExposesPerVideoValuesAndKeepsSongValuesRepresentative()
       throws Exception {
     var api = contract();

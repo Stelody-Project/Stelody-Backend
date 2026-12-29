@@ -22,9 +22,24 @@ public class SongController {
   }
 
   @GetMapping("/api/v1/songs")
-  @Operation(summary = "공개 곡 검색·목록")
+  @Operation(
+      summary = "공개 곡 검색·목록",
+      description =
+          "videoVersion을 생략하면 대표 영상 기준 곡 목록입니다. ALL, STANDARD, 3D를 지정하면 공개 영상별로 반환하며 같은 곡 ID가 반복될 수 있습니다. youtubeId로 항목을 구분합니다. 원곡 가수 검색은 originalArtistQuery를 사용합니다.")
   public SongDtos.Page list(
       @RequestParam(required = false) String q,
+      @Parameter(
+              description = "생략 시 대표 영상. 지정하면 해당 버전의 공개 영상별 조회",
+              schema =
+                  @io.swagger.v3.oas.annotations.media.Schema(
+                      allowableValues = {"ALL", "STANDARD", "3D"}))
+          @RequestParam(required = false)
+          String videoVersion,
+      @Parameter(description = "커버곡의 원곡 가수 이름·별칭 부분 검색. q와 함께 지정하면 두 조건을 모두 적용합니다.")
+          @RequestParam(required = false)
+          String originalArtistQuery,
+      @Parameter(description = "선택한 원곡 가수의 UUID로 커버곡을 정확히 필터링합니다.") @RequestParam(required = false)
+          UUID originalArtistId,
       @RequestParam(required = false) String type,
       @RequestParam(required = false) List<UUID> memberIds,
       @RequestParam(required = false) Integer year,
@@ -39,8 +54,18 @@ public class SongController {
     boolean participants = ParticipantFilters.resolve(multipleParticipants, collaboration);
     return songs.list(
         SongQuery.create(
-            q, type, memberIds, year, participants, sort, size, mode, null, startDate, endDate),
+                q, type, memberIds, year, participants, sort, size, mode, null, startDate, endDate)
+            .withCatalogFilters(videoVersion, originalArtistQuery, originalArtistId),
         cursor);
+  }
+
+  @GetMapping("/api/v1/songs/original-artists")
+  @Operation(
+      summary = "원곡 가수 후보 검색",
+      description =
+          "공개 커버에 연결된 원곡 가수의 이름과 별칭을 검색합니다. 최대 20개 ID와 이름을 반환합니다. 공백·대소문자를 구분하지 않으며 빈 검색어는 빈 배열입니다.")
+  public List<SongDtos.Artist> originalArtists(@RequestParam(defaultValue = "") String q) {
+    return songs.originalArtists(q);
   }
 
   @GetMapping("/api/v1/songs/{id}")

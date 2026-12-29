@@ -84,6 +84,30 @@ final class SongSqlQueries {
           OR EXISTS (SELECT 1 FROM app.artist_alias aa WHERE aa.artist_id = a.id AND replace(aa.search_alias, ' ', '') LIKE :pattern ESCAPE '!')))
       """;
 
+  private static final String ORIGINAL_ARTIST_MATCH =
+      """
+      (replace(a.search_name, ' ', '') LIKE :artistPattern ESCAPE '!'
+        OR EXISTS (SELECT 1 FROM app.artist_alias aa WHERE aa.artist_id=a.id
+          AND replace(aa.search_alias, ' ', '') LIKE :artistPattern ESCAPE '!'))
+      """;
+
+  static final String ORIGINAL_ARTISTS =
+      PublicCatalogSql.SONGS
+          + """
+      SELECT a.id,a.name FROM app.artist a
+      WHERE EXISTS (SELECT 1 FROM app.work_artist wa JOIN public_songs s ON s.work_id=wa.work_id
+        WHERE wa.artist_id=a.id AND s.song_type='COVER')
+        AND
+      """
+          + ORIGINAL_ARTIST_MATCH
+          + """
+      ORDER BY CASE WHEN replace(a.search_name,' ','')=:key THEN 0
+        WHEN EXISTS (SELECT 1 FROM app.artist_alias aa WHERE aa.artist_id=a.id
+          AND replace(aa.search_alias,' ','')=:key) THEN 1 ELSE 2 END,
+        a.search_name,a.id
+      LIMIT 20
+      """;
+
   private static final String RANKED_CTE =
       PublicCatalogSql.SONGS
           + ", ranked AS (SELECT s.*, pv.view_count, pv.observed_at, "
@@ -93,10 +117,30 @@ final class SongSqlQueries {
              ON pv.video_id = s.representative_video_id AND pv.publication_id = :publication)
           """;
 
-  private static final String RANKED_SONGS = RANKED_CTE + "SELECT * FROM ranked s WHERE true\n";
+  private static final String RANKED_VIDEOS =
+      PublicCatalogSql.VIDEOS
+          + """
+          , video_rows AS (
+            SELECT s.id,s.title,s.search_title,s.song_type,s.work_id,s.participant_count,
+              s.is_special_event,s.special_event_label,s.search_visibility,
+              s.recommended_search_query,s.search_checked_at,s.three_d_youtube_id,
+              v.id AS representative_video_id,v.youtube_id,v.video_kind,v.embeddable,
+              COALESCE(v.published_at,v.source_published_at) AS published_at,
+              COALESCE(v.thumbnail_url,v.source_thumbnail_url) AS thumbnail_url,
+              COALESCE(v.source_title ~* %s,false) AS is_three_d
+            FROM public_songs s JOIN public_videos v ON v.song_id=s.id
+          ), ranked AS (
+            SELECT s.*,pv.view_count,pv.observed_at,
+          """
+              .formatted(PublicCatalogSql.THREE_D_TITLE)
+          + SEARCH_RANK
+          + """
+            FROM video_rows s LEFT JOIN app.published_video_view pv
+              ON pv.video_id=s.representative_video_id AND pv.publication_id=:publication
+          )
+          """;
 
-  private static final String DATE_BOUNDARY =
-      "(s.published_at < :date OR (s.published_at = :date AND s.id < :id))";
+  private static final String RANKED_SONGS = RANKED_CTE + "SELECT * FROM ranked s WHERE true\n";
 
   static Statement list(SongQuery query, UUID publication, Position cursor) {
     return list(query, publication, cursor, null, null);
@@ -108,7 +152,9 @@ final class SongSqlQueries {
     var sql = new StringBuilder(filtered.sql());
     var params = filtered.parameters();
     appendCursor(sql, params, query.sort(), cursor);
-    sql.append(" ORDER BY ").append(orderBy(query.sort())).append(" LIMIT :limit");
+    sql.append(" ORDER BY ")
+        .append(orderBy(query.sort(), query.videoVersion() != null))
+        .append(" LIMIT :limit");
     params.put("limit", query.size() + 1);
     return new Statement(sql.toString(), params);
   }
@@ -125,7 +171,7 @@ final class SongSqlQueries {
   private static Statement filtered(
       SongQuery query, UUID publication, String selection, String groupBy, String groupId) {
     var sql =
-        new StringBuilder(RANKED_CTE)
+        new StringBuilder(query.videoVersion() == null ? RANKED_CTE : RANKED_VIDEOS)
             .append("ORIGINAL_ARTIST".equals(groupBy) ? SongGroupRepository.ARTIST_COUNTS : "")
             .append("SELECT ")
             .append(selection)
@@ -206,6 +252,27 @@ final class SongSqlQueries {
       sql.append(" AND s.song_type = :type");
       params.put("type", query.type());
     }
+    if (query.videoVersion() != null && !query.videoVersion().equals("ALL"))
+      sql.append(query.videoVersion().equals("3D") ? " AND s.is_three_d" : " AND NOT s.is_three_d");
+    if (query.originalArtistId() != null) {
+      sql.append(
+          """
+           AND s.song_type='COVER' AND EXISTS (SELECT 1 FROM app.work_artist wa
+             WHERE wa.work_id=s.work_id AND wa.artist_id=:originalArtistId)
+          """);
+      params.put("originalArtistId", query.originalArtistId());
+    }
+    if (query.originalArtistQuery() != null) {
+      sql.append(
+          """
+           AND s.song_type='COVER'
+           AND EXISTS (SELECT 1 FROM app.work_artist wa JOIN app.artist a ON a.id=wa.artist_id
+             WHERE wa.work_id=s.work_id AND (replace(a.search_name,' ','') LIKE :artistPattern ESCAPE '!'
+               OR EXISTS (SELECT 1 FROM app.artist_alias aa WHERE aa.artist_id=a.id
+                 AND replace(aa.search_alias,' ','') LIKE :artistPattern ESCAPE '!')))
+          """);
+      params.put("artistPattern", SearchText.likePattern(query.originalArtistQuery()));
+    }
     if (!query.memberIds().isEmpty()) {
       sql.append(
           """
@@ -249,26 +316,31 @@ final class SongSqlQueries {
     sql.append(" AND ").append(cursorBoundary(sort, cursor));
     params.put("date", Timestamp.from(cursor.publishedAt()));
     params.put("id", cursor.id());
+    if (cursor.youtubeId() != null) params.put("video", cursor.youtubeId());
     if (sort.equals("RELEVANCE")) params.put("rank", cursor.rank());
     if (sort.equals("VIEWS") && cursor.views() != null) params.put("views", cursor.views());
   }
 
   private static String cursorBoundary(String sort, Position cursor) {
+    String comparison = sort.equals("OLDEST") ? ">" : "<";
+    String boundary =
+        cursor.youtubeId() == null
+            ? "(s.published_at, s.id) " + comparison + " (:date, :id)"
+            : "(s.published_at, s.id, s.youtube_id) " + comparison + " (:date, :id, :video)";
     return switch (sort) {
-      case "OLDEST" -> "(s.published_at > :date OR (s.published_at = :date AND s.id > :id))";
-      case "RELEVANCE" ->
-          "(s.search_rank > :rank OR (s.search_rank = :rank AND " + DATE_BOUNDARY + "))";
+      case "OLDEST" -> boundary;
+      case "RELEVANCE" -> "(s.search_rank > :rank OR (s.search_rank = :rank AND " + boundary + "))";
       case "VIEWS" ->
           cursor.views() == null
-              ? "(s.view_count IS NULL AND " + DATE_BOUNDARY + ")"
+              ? "(s.view_count IS NULL AND " + boundary + ")"
               : "(s.view_count IS NULL OR s.view_count < :views OR (s.view_count = :views AND "
-                  + DATE_BOUNDARY
+                  + boundary
                   + "))";
-      default -> DATE_BOUNDARY;
+      default -> boundary;
     };
   }
 
-  private static String orderBy(String sort) {
+  private static String orderBy(String sort, boolean perVideo) {
     String primary =
         switch (sort) {
           case "RELEVANCE" -> "s.search_rank ASC, ";
@@ -276,7 +348,7 @@ final class SongSqlQueries {
           default -> "";
         };
     return sort.equals("OLDEST")
-        ? "s.published_at ASC, s.id ASC"
-        : primary + "s.published_at DESC, s.id DESC";
+        ? "s.published_at ASC, s.id ASC" + (perVideo ? ", s.youtube_id ASC" : "")
+        : primary + "s.published_at DESC, s.id DESC" + (perVideo ? ", s.youtube_id DESC" : "");
   }
 }

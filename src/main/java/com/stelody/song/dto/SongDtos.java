@@ -73,11 +73,11 @@ public final class SongDtos {
       @Schema(
               pattern = "^[A-Za-z0-9_-]{11}$",
               description =
-                  "현재 대표 YouTube 영상 ID. 공개 페이지 주소 /songs/{youtubeId}에 사용합니다. id는 기존 곡 UUID로 유지합니다.")
+                  "대표 영상 ID 또는 videoVersion을 지정한 곡 목록에서 해당 영상의 YouTube ID. 공개 페이지 주소 /songs/{youtubeId}에 사용합니다. id는 기존 곡 UUID로 유지합니다.")
           String youtubeId,
       @Schema(
               allowableValues = {"STANDARD", "3D"},
-              description = "대표 영상의 버전입니다.")
+              description = "반환된 영상의 버전입니다.")
           String videoVersion,
       @Schema(nullable = true, description = "3D 탭에서 재생할 공개 영상 ID입니다.") String threeDYoutubeId) {}
 
@@ -175,7 +175,7 @@ public final class SongDtos {
       boolean hasNext,
       @Schema(
               description =
-                  "현재 요청의 검색어·필터·공개 조건에 일치하는 전체 고유 곡 수입니다. 페이지 크기·정렬·커서와 무관하며 결과가 없거나 빈 검색이면 0입니다. 각 요청의 items와 같은 DB 스냅샷에서 집계하며 요청 사이 카탈로그 변경 시 달라질 수 있습니다.",
+                  "현재 요청의 검색어·필터·공개 조건에 일치하는 전체 항목 수입니다. 기본은 전체 고유 곡 수이며, 공개 곡 목록에서 videoVersion 지정 시에는 영상 수입니다. 페이지 크기·정렬·커서와 무관하며 결과가 없거나 빈 검색이면 0입니다. 각 요청의 items와 같은 DB 스냅샷에서 집계하며 요청 사이 카탈로그 변경 시 달라질 수 있습니다.",
               minimum = "0")
           long totalCount) {}
 

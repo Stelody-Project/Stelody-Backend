@@ -1331,6 +1331,99 @@ class PublicCatalogIntegrationTest {
   }
 
   @Test
+  void originalArtistCandidatesOnlyIncludePublicCoverArtistsAndIdsDisambiguateNames()
+      throws Exception {
+    UUID secondArtist = id(601), secondWork = id(602), unusedArtist = id(603);
+    writer.update(
+        "INSERT INTO app.artist(id,name,search_name) VALUES (?, '외부 Singer', '외부 singer')",
+        secondArtist);
+    writer.update(
+        "INSERT INTO app.artist(id,name,search_name) VALUES (?, 'Unused', 'unused')", unusedArtist);
+    writer.update(
+        "INSERT INTO app.artist_alias VALUES (?, 'SharedAlias', 'sharedalias'), (?, 'SharedAlias', 'sharedalias'), (?, 'SharedAlias', 'sharedalias')",
+        A1,
+        secondArtist,
+        unusedArtist);
+    writer.update(
+        "INSERT INTO app.musical_work(id,title,search_title) VALUES (?, 'Other Work', 'other work')",
+        secondWork);
+    writer.update("INSERT INTO app.work_artist VALUES (?,?,0)", secondWork, secondArtist);
+    song(id(604), "Other Cover", "COVER", secondWork, "2026-01-08T00:00:00Z", M1);
+    var candidates = request("/api/v1/songs/original-artists?q=sharedalias");
+    assertThat(candidates.size()).isEqualTo(2);
+    assertThat(
+            List.of(candidates.get(0).path("id").asText(), candidates.get(1).path("id").asText()))
+        .containsExactlyInAnyOrder(A1.toString(), secondArtist.toString());
+    assertThat(candidates.get(0).path("name").asText()).isEqualTo("외부 Singer");
+    assertThat(request("/api/v1/songs/original-artists?q=").size()).isZero();
+
+    String base = "/api/v1/songs?type=COVER&sort=OLDEST&originalArtistId=";
+    var first = request(base + A1 + "&size=1");
+    assertThat(first.path("totalCount").asInt()).isEqualTo(2);
+    var cursor = first.path("nextCursor").asText();
+    var second = request(base + A1 + "&size=1&cursor=" + cursor);
+    assertThat(second.path("items").get(0).path("id").asText()).isEqualTo(S2.toString());
+    mvc.perform(get(base + secondArtist + "&cursor=" + cursor)).andExpect(status().isBadRequest());
+    var filtered = request(base + secondArtist + "&memberIds=" + M1 + "&videoVersion=ALL");
+    assertThat(filtered.path("totalCount").asInt()).isEqualTo(1);
+    assertThat(filtered.path("items").get(0).path("title").asText()).isEqualTo("Other Cover");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"LATEST", "OLDEST", "VIEWS", "RELEVANCE"})
+  void catalogPagesEveryMatchingVideoAndKeepsRepresentativeDefault(String sort) throws Exception {
+    UUID songId = id(501);
+    song(songId, "Versioned Cover", "COVER", W1, "2026-01-08T00:00:00Z", M1);
+    song(id(502), "Other Member", "COVER", W1, "2026-01-08T00:00:00Z", M2);
+    song(id(503), "No Original", "COVER", null, "2026-01-08T00:00:00Z", M1);
+    writer.update("INSERT INTO app.artist_alias VALUES (?, 'Catalog Alias', 'catalog alias')", A1);
+    writer.update(
+        """
+        INSERT INTO app.video(id,song_id,youtube_id,video_kind,availability,source_title,
+          published_at,thumbnail_url)
+        VALUES (?,?,'3Dcover0001','OFFICIAL_COVER','PUBLIC','[4K] Versioned Cover',
+           '2026-01-08T00:00:00Z','https://example.com/3d.jpg'),
+          (?,?,'3Dcover0002','OFFICIAL_COVER','PRIVATE','[4K] Private',
+           '2026-01-08T00:00:00Z',NULL)
+        """,
+        id(3502),
+        songId,
+        id(3503),
+        songId);
+    String base =
+        "/api/v1/songs?type=COVER&memberIds="
+            + M1
+            + "&startDate=2026-01-08&originalArtistQuery=CatalogAlias&sort="
+            + sort;
+    var legacy = request(base);
+    assertThat(legacy.path("totalCount").asInt()).isEqualTo(1);
+    String representative = legacy.path("items").get(0).path("youtubeId").asText();
+    var first = request(base + "&videoVersion=ALL&size=1");
+    assertThat(first.path("totalCount").asInt()).isEqualTo(2);
+    String cursor = first.path("nextCursor").asText();
+    var second = request(base + "&videoVersion=ALL&size=1&cursor=" + cursor);
+    assertThat(second.path("totalCount").asInt()).isEqualTo(2);
+    assertThat(second.path("hasNext").asBoolean()).isFalse();
+    assertThat(
+            List.of(
+                first.path("items").get(0).path("youtubeId").asText(),
+                second.path("items").get(0).path("youtubeId").asText()))
+        .containsExactlyInAnyOrder(representative, "3Dcover0001");
+    var alternate = request(base + "&videoVersion=3D").path("items").get(0);
+    assertThat(alternate.path("videoVersion").asText()).isEqualTo("3D");
+    assertThat(alternate.path("publishedAt").asText()).isEqualTo("2026-01-08T00:00:00Z");
+    assertThat(alternate.path("thumbnailUrl").asText()).isEqualTo("https://example.com/3d.jpg");
+    assertThat(request(base + "&videoVersion=STANDARD").path("totalCount").asInt()).isEqualTo(1);
+    mvc.perform(get(base + "&videoVersion=STANDARD&cursor=" + cursor))
+        .andExpect(status().isBadRequest());
+    mvc.perform(
+            get(base.replace("CatalogAlias", "OtherAlias") + "&videoVersion=ALL&cursor=" + cursor))
+        .andExpect(status().isBadRequest());
+    assertThat(request(base + "&videoVersion=ALL&q=DoesNotMatch").path("totalCount").asInt())
+        .isZero();
+  }
+
+  @Test
   void memberThreeDFilterIncludesSongsWithAnAlternateThreeDVideo() throws Exception {
     UUID regular = id(501), live = id(503);
     song(regular, "Same Song", "COVER", null, "2026-01-08T00:00:00Z", M1);
