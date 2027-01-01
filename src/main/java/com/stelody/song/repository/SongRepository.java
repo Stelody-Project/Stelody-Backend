@@ -59,6 +59,14 @@ public class SongRepository {
 
   private record Publication(UUID id) {}
 
+  public List<SongDtos.Artist> originalArtists(String key) {
+    return jdbc.sql(SongSqlQueries.ORIGINAL_ARTISTS)
+        .param("key", key)
+        .param("artistPattern", com.stelody.catalog.domain.SearchText.likePattern(key))
+        .query(SongDtos.Artist.class)
+        .list();
+  }
+
   public List<Integer> years() {
     return jdbc.sql(SongSqlQueries.YEARS).query(Integer.class).list();
   }

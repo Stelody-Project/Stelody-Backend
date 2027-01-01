@@ -53,9 +53,22 @@ public class SongService {
       var last = page.getLast();
       next =
           cursors.encode(
-              query, publication, last.rank(), last.viewCount(), last.publishedAt(), last.id());
+              query,
+              publication,
+              last.rank(),
+              last.viewCount(),
+              last.publishedAt(),
+              last.id(),
+              query.videoVersion() == null ? null : last.youtubeId());
     }
     return new SongDtos.Page(songs.cards(page), next, more, totalCount);
+  }
+
+  public List<SongDtos.Artist> originalArtists(String q) {
+    if (q.length() > 200) throw CatalogException.invalid();
+    var key = com.stelody.catalog.domain.SearchText.searchKey(q);
+    if (key.length() > 200) throw CatalogException.invalid();
+    return key.isEmpty() ? List.of() : songs.originalArtists(key);
   }
 
   public SongDtos.Years years() {

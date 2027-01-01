@@ -423,6 +423,14 @@ PREMIERE_AUTO_PUBLICATION_ENABLED=true·DISCOVERY_CLASSIFICATION_ALLOWED=true �
 
 미분류 목록은 기존 GET `/api/v1/songs?sort=LATEST|OLDEST|VIEWS&size=20`을 사용합니다. 분류를 해제하면 이 목록을 첫 페이지부터 조회합니다. 최신순은 대표 영상 공개일·곡 ID 내림차순, 오래된순은 공개일·곡 ID 오름차순입니다. 인기순은 기존 공개 조회수 집계의 조회수 내림차순이며 미수집 `null`은 마지막, 동률은 공개일·곡 ID 내림차순입니다. 0회는 수집된 값으로 취급합니다.
 
+영상별 목록 예시는 `GET /api/v1/songs?videoVersion=ALL&type=COVER&originalArtistQuery=Orangestar&sort=VIEWS`입니다. `videoVersion`을 생략하면 기존대로 곡당 대표 영상 한 건을 반환합니다. `ALL`을 명시하면 연결된 공개 영상 모두, `STANDARD` 또는 `3D`를 명시하면 해당 영상만 반환합니다. 같은 곡에 영상이 여럿이면 곡 `id`가 반복되므로 목록 항목의 키는 `youtubeId`를 사용합니다. 공개일·썸네일·조회수·날짜 필터 기준은 반환된 영상입니다. 영상별 조회의 `totalCount`는 영상 수이며, 정렬 동률은 곡 ID 다음에 YouTube ID로 구분합니다.
+
+`originalArtistQuery`는 커버의 원곡 가수 이름·별칭 부분 검색입니다. 공백과 대소문자를 구분하지 않으며 빈 문자열은 생략으로 처리합니다. `q`와 함께 쓰면 두 조건 모두 적용합니다. 두 필터 모두 기존 멤버·정렬과 조합할 수 있습니다. 다음 페이지에는 같은 조건과 `nextCursor`를 전달합니다. 필터 변경이나 유효하지 않은 값은 400 `INVALID_CATALOG_QUERY`이며, 조회수 집계가 바뀐 인기순 커서는 기존처럼 409 `VIEW_PUBLICATION_CHANGED`입니다.
+
+원곡 가수 선택 UI는 `GET /api/v1/songs/original-artists?q=바운디`로 공개 커버에 연결된 가수 후보를 검색합니다. 응답은 최대 20개의 `[{id, name}]` 배열이며 이름·별칭 부분 일치에서 정확히 일치하는 이름, 정확한 별칭, 그 외 결과 순으로 제공합니다. 선택한 값은 `GET /api/v1/songs?type=COVER&originalArtistId={id}`로 전달합니다. 같은 이름의 다른 가수와 구분되며 ID를 바꾸면 커서를 초기화합니다.
+
+
+
 GET `/api/v1/songs/groups`는 `groupBy=TYPE|MEMBER|ORIGINAL_ARTIST` 하나와 `sort=LATEST|OLDEST|VIEWS`(기본 LATEST)를 받습니다. 그룹 `size`는 1~10(기본 10), 그룹별 첫 곡 수 `songSize`는 1~20(기본 6)입니다. 응답의 `items[]`는 `{id,name,songs}`이며 `songs`는 기존 곡 페이지 `{items,nextCursor,hasNext,totalCount}`입니다. 최상위 `nextCursor/hasNext`는 다음 그룹을 조회합니다. 한 요청에서 모든 곡을 반환하지 않으며 최대 10그룹·그룹별 20곡으로 제한합니다.
 
 각 섹션은 GET `/api/v1/songs/groups/{groupId}/songs`로 추가 조회합니다. 같은 `groupBy/sort`와 해당 그룹의 `songs.nextCursor`를 보내며 `size`는 1~50(기본 20)입니다. 최상위 그룹 커서와 섹션의 곡 커서는 서로 바꿀 수 없습니다. 각 그룹의 커서를 별도로 보관합니다.

@@ -23,7 +23,10 @@ public record SongQuery(
     UUID requiredMember,
     LocalDate startDate,
     LocalDate endDate,
-    Boolean threeD) {
+    Boolean threeD,
+    String videoVersion,
+    String originalArtistQuery,
+    UUID originalArtistId) {
   public SongQuery withThreeD(Boolean value) {
     return new SongQuery(
         text,
@@ -37,7 +40,34 @@ public record SongQuery(
         requiredMember,
         startDate,
         endDate,
-        value);
+        value,
+        videoVersion,
+        originalArtistQuery,
+        originalArtistId);
+  }
+
+  public SongQuery withCatalogFilters(String version, String artist, UUID artistId) {
+    if (version != null && !List.of("ALL", "STANDARD", "3D").contains(version))
+      throw CatalogException.invalid();
+    if (artist != null && artist.length() > 200) throw CatalogException.invalid();
+    var key = SearchText.searchKey(artist);
+    if (key.length() > 200) throw CatalogException.invalid();
+    return new SongQuery(
+        text,
+        type,
+        memberIds,
+        year,
+        participation,
+        sort,
+        size,
+        emptySearch,
+        requiredMember,
+        startDate,
+        endDate,
+        threeD,
+        version,
+        key.isEmpty() ? null : key,
+        artistId);
   }
 
   public boolean multipleParticipants() {
@@ -155,6 +185,9 @@ public record SongQuery(
         requiredMember,
         start,
         end,
+        null,
+        null,
+        null,
         null);
   }
 
